@@ -2,7 +2,7 @@
 
 这一页教你去哪里下载 SaylterOS，三个文件分别是什么，应该下哪一个，以及下载后把文件放在哪里。
 
-当前版本是 **v0.3 RC**，属于测试版。完整版（Home）的版本号是 `0.3-RC-home`，Mini 版的版本号是 `0.3-RC-mini`。
+当前版本是 **v0.3 RC**，属于测试版。完整版（Home）的版本号是 `0.3-RC-home`，Pro 版的版本号是 `0.3-RC-pro`，Mini 版的版本号是 `0.3-RC-mini`。
 
 **注意：** 请只把 SaylterOS 放在虚拟机里运行，不要在实体电脑上安装。它的文件系统在异常情况下可能会自动格式化目标磁盘，导致数据丢失。也不要把重要文件放进虚拟机。
 
@@ -37,6 +37,8 @@ SaylterOS 的镜像文件放在项目仓库的 **Releases（发布）页面**。
 | `saylter-installer.iso` | 一百多 MB，以发布页为准 | 安装器，把系统安装到另一块虚拟硬盘 | 需要，走安装流程 |
 | `saylter-mini.img` | 小于完整版，以发布页为准 | Mini 版系统盘，面向嵌入式设备和触控设备 | 不需要，直接启动 |
 
+**Pro 版没有单独的文件名。** 它使用与 Home 相同的 `saylter-ide.img` / `saylter-installer.iso`，但来自 Pro 的构建。请以发布页上标注的版本号为准：`0.3-RC-pro` 就是 Pro。
+
 ### 只想先体验一下
 
 下载 `saylter-ide.img`。
@@ -50,6 +52,12 @@ SaylterOS 的镜像文件放在项目仓库的 **Releases（发布）页面**。
 安装器支持 BIOS 和 UEFI 两种启动方式。启动时用 `-cdrom saylter-installer.iso -boot d` 让虚拟机从这块虚拟光盘引导，同时另外挂一块目标虚拟硬盘。安装过程会清空目标盘。详细步骤见 [安装到虚拟硬盘](Install-SaylterOS-To-Disk)。
 
 **注意：** 安装会清空目标盘上的所有内容。目标盘必须是虚拟硬盘，不要指向你真实的电脑硬盘。
+
+### 想用 WebDAV 或远程控制
+
+下载 Pro 构建的 `saylter-ide.img` 或 `saylter-installer.iso`。
+
+Pro 在完整桌面上增加了 WebDAV 文件共享与远程控制。启用方法、配对码与 Windows 客户端用法见 [Pro 版说明](Pro-Edition)。
 
 ### 嵌入式设备或触控设备
 

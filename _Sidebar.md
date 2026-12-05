@@ -19,6 +19,10 @@
 - [网络与浏览器](Network-Basics)
 - [安装到虚拟硬盘](Install-SaylterOS-To-Disk)
 
+**Pro 版**
+
+- [Pro 版说明](Pro-Edition)
+
 **Mini 版**
 
 - [Mini 版说明](Mini-Edition)
