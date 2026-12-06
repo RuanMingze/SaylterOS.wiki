@@ -2,9 +2,9 @@
 
 > **一句话：Pro 是给"内网服务器 + 高级运维"准备的 SaylterOS。**
 >
-> 它保留 Home 的完整桌面，同时提供两项 Home 没有的能力：**WebDAV 文件共享** 与 **远程控制**。版本号是 `0.3-RC-pro`，与 Home（`0.3-RC-home`）、Mini（`0.3-RC-mini`）彼此独立。
+> 它保留 Home 的完整桌面，同时提供三项 Home 没有的能力：**WebDAV 文件共享**、**远程控制** 与 **静态网站托管（HTTP/HTTPS）**。版本号是 `0.3-RC-pro`，与 Home（`0.3-RC-home`）、Mini（`0.3-RC-mini`）彼此独立。
 
-当前版本为 v0.3 RC。Pro 的镜像、安装器与 Home 使用同一套构建流程，登录后通过 `webdav`、`remote` 两个命令启用对应服务。两项服务都只建议在**可信内网**或 **VPN** 中使用。
+当前版本为 v0.3 RC。Pro 的镜像、安装器与 Home 使用同一套构建流程，登录后通过 `webdav`、`remote`、`site` 三个命令启用对应服务。三项服务都只建议在**可信内网**或 **VPN** 中使用。
 
 ---
 
@@ -16,6 +16,7 @@
 | 桌面 | 完整桌面 | 完整桌面 | 无任务栏/开始菜单，窗口全屏 |
 | WebDAV 文件共享 | 无 | **有**，默认端口 8080 | 无 |
 | 远程控制（画面/鼠标/键盘） | 无 | **有**，默认端口 8443，默认关闭 | 无 |
+| 静态网站（HTTP/HTTPS） | 无 | **有**，80 + 443，支持目录/ZIP 发布 | 无 |
 | 适合人群 | 日常体验、办公、上网 | 内网服务器、Nas 式文件共享、远程运维 | 嵌入式设备、触控一体机 |
 | 下载文件 | `saylter-ide.img` / `saylter-installer.iso` | 同名文件（Pro 构建） | `saylter-mini.img` |
 
@@ -51,11 +52,11 @@ qemu-system-x86_64.exe -machine pc -cpu qemu64 -smp 3 -m 512 -boot c `
 qemu-system-x86_64.exe -machine pc -cpu qemu64 -smp 3 -m 512 -boot c `
   -drive format=raw,file=saylter-ide.img,if=ide `
   -device e1000,netdev=n0 `
-  -netdev user,id=n0,hostfwd=tcp::18080-:8080,hostfwd=tcp::18443-:8443 `
+  -netdev user,id=n0,hostfwd=tcp::18080-:8080,hostfwd=tcp::18443-:8443,hostfwd=tcp::18081-:80,hostfwd=tcp::18444-:443 `
   -display gtk,zoom-to-fit=on
 ```
 
-上面的命令把虚拟机的 8080 映射到宿主机的 18080，把 8443 映射到 18443。宿主机访问时用 `127.0.0.1:18080` / `127.0.0.1:18443`；同一局域网的其他电脑访问时，用宿主机的 IP 加上这两个端口。
+上面的命令把虚拟机的 8080 映射到宿主机的 18080，8443 映射到 18443，站点 80/443 映射到 18081/18444。宿主机访问时用 `127.0.0.1:18080`、`127.0.0.1:18443`、`http://127.0.0.1:18081/`、`https://127.0.0.1:18444/`；同一局域网的其他电脑访问时，用宿主机的 IP 加上对应端口。
 
 ### 第一次登录
 
@@ -256,14 +257,92 @@ remote rotate-key    # 轮换配对密钥并重启
 
 ---
 
-## 五、Pro 的配置与文件位置
+## 五、功能三：静态网站（HTTP / HTTPS）
+
+把 `srv\www` 作为网站根目录对外提供静态资源，默认 HTTP 80、HTTPS 443，默认关闭。
+
+### 5.1 启用
+
+```text
+site enable        # 写 enabled=1 并启动
+site status        # 查看 pid、端口、证书状态
+site stop          # 停止
+site restart       # 重新读取配置/证书
+```
+
+配置文件 `etc\site.cfg`：
+
+```ini
+enabled=1
+port=80            # HTTP 端口
+http=1             # 是否启用 HTTP
+https=1            # 是否启用 HTTPS
+https_port=443     # HTTPS 端口
+root=srv\www       # 站点根
+index=index.html   # 默认页
+listing=1          # 无默认页时列目录
+```
+
+### 5.2 放文件或部署
+
+两种方式任选：
+
+```text
+# A. 直接把文件放进 srv\www（可通过 WebDAV 或文件管理器）
+srv\www\index.html
+
+# B. 用命令发布目录或 ZIP（源必须在 srv 子树内）
+site deploy srv\upload\demo
+site deploy srv\upload\site.zip
+```
+
+ZIP 支持 store 与 DEFLATE，拒绝 `..`、绝对路径与盘符；单文件上限 4MB，总量 256MB。
+
+### 5.3 配置 HTTPS
+
+证书从 SlyzFS 读取，路径固定：
+
+```text
+etc\site.crt    PEM 证书（可含中间链，第一张为站点证书）
+etc\site.key    PEM 私钥（PKCS#8 / PKCS#1，RSA >= 2048）
+```
+
+用 OpenSSL 生成自签名证书：
+
+```text
+openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
+  -keyout site.key -out site.crt -subj "/CN=saylter" \
+  -addext "subjectAltName=IP:10.0.2.15"
+```
+
+把两个文件放进 `etc\` 后执行 `site restart`。日志出现 `[sited] https port 443` 表示加载成功；出现 `https off: bad ...` 表示证书或私钥格式不对，此时 HTTP 仍可用。自签名证书浏览器会提示不受信任，导入系统信任链即可消除。
+
+### 5.4 访问
+
+- 宿主机（QEMU 转发）：`http://127.0.0.1:18081/`、`https://127.0.0.1:18444/`
+- 局域网实体机：`http://<Pro 的 IP>/`、`https://<Pro 的 IP>/`
+
+### 5.5 安全提醒
+
+- 站点服务没有登录认证，只适合公开内容；不要放进 `srv\www` 的敏感文件；
+- `etc\site.key` 只有站点服务可读，仍建议定期轮换；
+- HTTPS 目前只支持 TLS 1.3 与 RSA 证书，没有自动续期；
+- 只建议在**可信内网**使用，公网暴露请在前端加反向代理与访问控制。
+
+---
+
+## 六、Pro 的配置与文件位置
 
 | 路径 | 作用 |
 |---|---|
 | `etc\webdav.cfg` | WebDAV 开关、端口、共享目录 |
 | `etc\remote.cfg` | 远程控制开关、端口、是否允许输入、帧率上限 |
 | `etc\remote.key` | 远程控制配对密钥（64 位十六进制，root 可读） |
+| `etc\site.cfg` | 站点开关、HTTP/HTTPS 端口、站点根、目录列表 |
+| `etc\site.crt` / `etc\site.key` | 站点 TLS 证书与私钥（PEM，RSA >= 2048） |
 | `srv\webdav\` | WebDAV 共享目录 |
+| `srv\www\` | 静态网站根目录 |
+| `srv\upload\` | 建议的部署源目录（`site deploy`） |
 | `system\apps\webdav.slyz3` | WebDAV 的 SlyzVM3 程序 |
 
 修改配置后，用对应的 `restart` 命令让服务重新读取：
@@ -271,11 +350,12 @@ remote rotate-key    # 轮换配对密钥并重启
 ```text
 webdav restart
 remote restart
+site restart
 ```
 
 ---
 
-## 六、常见问题
+## 七、常见问题
 
 ### Q1：Windows 映射网络驱动器时提示"找不到网络路径"
 
@@ -318,7 +398,7 @@ remote restart
 
 ---
 
-## 七、接下来可以看什么
+## 八、接下来可以看什么
 
 - 想先熟悉桌面与登录：[桌面与常用应用](Desktop-Basics)、[第一次开机与登录](First-Boot-And-Login)
 - 想了解网络：[网络与浏览器](Network-Basics)
