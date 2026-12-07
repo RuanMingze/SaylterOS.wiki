@@ -2,9 +2,9 @@
 
 > **一句话：Pro 是给"内网服务器 + 高级运维"准备的 SaylterOS。**
 >
-> 它保留 Home 的完整桌面，同时提供三项 Home 没有的能力：**WebDAV 文件共享**、**远程控制** 与 **静态网站托管（HTTP/HTTPS）**。版本号是 `0.3-RC-pro`，与 Home（`0.3-RC-home`）、Mini（`0.3-RC-mini`）彼此独立。
+> 它保留 Home 的完整桌面，同时提供四项 Home 没有的能力：**WebDAV 文件共享**、**远程控制**、**静态网站托管（HTTP/HTTPS）** 与 **虚拟磁盘（E:）**。版本号是 `0.3-RC-pro`，与 Home（`0.3-RC-home`）、Mini（`0.3-RC-mini`）彼此独立。
 
-当前版本为 v0.3 RC。Pro 的镜像、安装器与 Home 使用同一套构建流程，登录后通过 `webdav`、`remote`、`site` 三个命令启用对应服务。三项服务都只建议在**可信内网**或 **VPN** 中使用。
+当前版本为 v0.3 RC。Pro 的镜像、安装器与 Home 使用同一套构建流程，登录后通过 `webdav`、`remote`、`site`、`vdisk` 四个命令启用对应能力。网络服务都只建议在**可信内网**或 **VPN** 中使用。
 
 ---
 
@@ -17,6 +17,7 @@
 | WebDAV 文件共享 | 无 | **有**，默认端口 8080 | 无 |
 | 远程控制（画面/鼠标/键盘） | 无 | **有**，默认端口 8443，默认关闭 | 无 |
 | 静态网站（HTTP/HTTPS） | 无 | **有**，80 + 443，支持目录/ZIP 发布 | 无 |
+| 虚拟磁盘（E:） | 无 | **有**，稀疏容器文件，独立 SlydxFS | 无 |
 | 适合人群 | 日常体验、办公、上网 | 内网服务器、Nas 式文件共享、远程运维 | 嵌入式设备、触控一体机 |
 | 下载文件 | `saylter-ide.img` / `saylter-installer.iso` | 同名文件（Pro 构建） | `saylter-mini.img` |
 
@@ -331,7 +332,42 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
 
 ---
 
-## 六、Pro 的配置与文件位置
+## 六、功能四：虚拟磁盘（E:）
+
+把 `srv\vdisks\<name>.vdisk` 稀疏文件挂成 **E:**，文件系统与 SlyzFS 同源（SlydxFS 第二实例）。
+
+### 6.1 命令（仅 root）
+
+```text
+vdisk create data 64    # 创建 64MB 容器
+vdisk format data       # 格式化并挂载到 E:
+vdisk mount data        # 重新挂载已有磁盘
+vdisk umount            # 卸载
+vdisk status            # 容量与已用空间
+```
+
+首次使用：
+
+```text
+vdisk create data 64
+vdisk format data
+dir e:\
+mkdir e:\foo
+```
+
+重启后不会自动挂载，需要时执行 `vdisk mount data`。
+
+### 6.2 特性与边界
+
+- 稀疏分配：未写入的块不占空间，`vdisk status` 显示实际占用；
+- 单盘 8MB–2048MB，同时只挂载一个虚拟盘；
+- 删除 `srv\vdisks\<name>.vdisk` 即可回收全部空间；
+- 不自动挂载，不支持快照、压缩、加密；
+- 容器由 SlyzFS 保存，SlydxFS 通过独立实例读写，避免文件系统重入。
+
+---
+
+## 七、Pro 的配置与文件位置
 
 | 路径 | 作用 |
 |---|---|
@@ -343,6 +379,8 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
 | `srv\webdav\` | WebDAV 共享目录 |
 | `srv\www\` | 静态网站根目录 |
 | `srv\upload\` | 建议的部署源目录（`site deploy`） |
+| `srv\vdisks\` | 虚拟磁盘容器目录（`.vdisk`） |
+| `system\apps\slydxfs.slys` | 虚拟磁盘使用的 SlydxFS 模块 |
 | `system\apps\webdav.slyz3` | WebDAV 的 SlyzVM3 程序 |
 
 修改配置后，用对应的 `restart` 命令让服务重新读取：
@@ -355,7 +393,7 @@ site restart
 
 ---
 
-## 七、常见问题
+## 八、常见问题
 
 ### Q1：Windows 映射网络驱动器时提示"找不到网络路径"
 
@@ -398,7 +436,7 @@ site restart
 
 ---
 
-## 八、接下来可以看什么
+## 九、接下来可以看什么
 
 - 想先熟悉桌面与登录：[桌面与常用应用](Desktop-Basics)、[第一次开机与登录](First-Boot-And-Login)
 - 想了解网络：[网络与浏览器](Network-Basics)
